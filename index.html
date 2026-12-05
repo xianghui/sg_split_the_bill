@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en-SG">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SG Bill Splitter</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --text: #1d2430;
+    --muted: #64707d;
+    --accent: #d7263d;
+    --accent-dark: #a91d30;
+    --border: #dfe3e8;
+    --error: #c0392b;
+    --error-bg: #fdecea;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 32px 16px;
+  }
+  main {
+    width: 100%;
+    max-width: 880px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  header { grid-column: 1 / -1; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  header p { margin: 0; color: var(--muted); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  }
+  h2 { margin: 0 0 16px; font-size: 1.05rem; }
+  .field { margin-bottom: 18px; }
+  label.lbl { display: block; font-weight: 600; margin-bottom: 6px; font-size: .92rem; }
+  .input-wrap { position: relative; }
+  .prefix {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); font-weight: 600; pointer-events: none;
+  }
+  input[type="number"] {
+    width: 100%;
+    padding: 12px 12px;
+    font-size: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input.has-prefix { padding-left: 40px; }
+  input[type="number"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(215,38,61,.15); }
+  input[aria-invalid="true"] { border-color: var(--error); background: var(--error-bg); }
+  .error { color: var(--error); font-size: .85rem; margin-top: 6px; min-height: 1em; }
+
+  .toggle {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 0; border-top: 1px solid var(--border); cursor: pointer;
+  }
+  .toggle span small { display: block; color: var(--muted); font-size: .8rem; }
+  .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; background: #c6ccd3; border-radius: 26px; transition: background .2s;
+  }
+  .slider::before {
+    content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px;
+    background: #fff; border-radius: 50%; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2);
+  }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(20px); }
+  .switch input:focus-visible + .slider { box-shadow: 0 0 0 3px rgba(215,38,61,.3); }
+
+  button {
+    margin-top: 16px; width: 100%; padding: 12px; font-size: 1rem; font-weight: 600;
+    border-radius: 10px; border: 1px solid var(--border); background: #fff; color: var(--text); cursor: pointer;
+  }
+  button:hover { background: #f0f2f5; }
+
+  dl { margin: 0; }
+  .row {
+    display: flex; justify-content: space-between; padding: 10px 0;
+    border-bottom: 1px dashed var(--border); font-variant-numeric: tabular-nums;
+  }
+  .row dt { color: var(--muted); }
+  .row dd { margin: 0; font-weight: 600; }
+  .row.off dd, .row.off dt { opacity: .45; }
+  .row.total { border-bottom: none; border-top: 2px solid var(--text); margin-top: 6px; font-size: 1.1rem; }
+  .row.total dt { color: var(--text); font-weight: 700; }
+  .per-person {
+    margin-top: 20px; padding: 20px; border-radius: 12px; text-align: center;
+    background: var(--accent); color: #fff;
+  }
+  .per-person .label { font-size: .9rem; opacity: .9; }
+  .per-person .amount { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .note { color: var(--muted); font-size: .8rem; margin-top: 12px; min-height: 1em; }
+  .invalid .per-person { background: #9aa3ad; }
+
+  @media (max-width: 680px) {
+    main { grid-template-columns: 1fr; }
+    body { padding: 20px 12px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>SG Bill Splitter</h1>
+    <p>Split a Singapore restaurant bill with service charge and GST.</p>
+  </header>
+
+  <section class="card" aria-labelledby="inputs-h">
+    <h2 id="inputs-h">Bill details</h2>
+    <form id="bill-form" novalidate onsubmit="return false;">
+      <div class="field">
+        <label class="lbl" for="subtotal">Subtotal</label>
+        <div class="input-wrap">
+          <span class="prefix">S$</span>
+          <input class="has-prefix" type="number" id="subtotal" inputmode="decimal" min="0" step="0.01" placeholder="0.00" aria-describedby="subtotal-err">
+        </div>
+        <div class="error" id="subtotal-err" role="alert"></div>
+      </div>
+
+      <div class="field">
+        <label class="lbl" for="diners">Number of diners</label>
+        <input type="number" id="diners" inputmode="numeric" min="1" step="1" value="2" aria-describedby="diners-err">
+        <div class="error" id="diners-err" role="alert"></div>
+      </div>
+
+      <label class="toggle" for="svc">
+        <span>Service charge (10%)<small>Applied on subtotal</small></span>
+        <span class="switch"><input type="checkbox" id="svc" checked><span class="slider"></span></span>
+      </label>
+      <label class="toggle" for="gst">
+        <span>GST (9%)<small>Applied on subtotal + service charge</small></span>
+        <span class="switch"><input type="checkbox" id="gst" checked><span class="slider"></span></span>
+      </label>
+
+      <button type="button" id="reset">Reset</button>
+    </form>
+  </section>
+
+  <section class="card" id="result" aria-labelledby="result-h" aria-live="polite">
+    <h2 id="result-h">Breakdown</h2>
+    <dl>
+      <div class="row"><dt>Subtotal</dt><dd id="out-subtotal">S$0.00</dd></div>
+      <div class="row" id="row-svc"><dt>Service Charge (10%)</dt><dd id="out-svc">S$0.00</dd></div>
+      <div class="row" id="row-gst"><dt>GST (9%)</dt><dd id="out-gst">S$0.00</dd></div>
+      <div class="row total"><dt>Grand Total</dt><dd id="out-total">S$0.00</dd></div>
+    </dl>
+    <div class="per-person">
+      <div class="label" id="pp-label">Amount per person</div>
+      <div class="amount" id="out-pp">S$0.00</div>
+    </div>
+    <p class="note" id="note"></p>
+  </section>
+</main>
+
+<script>
+(() => {
+  const SERVICE_RATE = 10; // percent
+  const GST_RATE = 9;      // percent
+  const DEFAULT_DINERS = 2;
+
+  const $ = (id) => document.getElementById(id);
+  const els = {
+    subtotal: $("subtotal"), diners: $("diners"), svc: $("svc"), gst: $("gst"),
+    subtotalErr: $("subtotal-err"), dinersErr: $("diners-err"),
+    outSubtotal: $("out-subtotal"), outSvc: $("out-svc"), outGst: $("out-gst"),
+    outTotal: $("out-total"), outPp: $("out-pp"), ppLabel: $("pp-label"),
+    rowSvc: $("row-svc"), rowGst: $("row-gst"), note: $("note"), result: $("result"),
+    reset: $("reset"),
+  };
+
+  const fmt = new Intl.NumberFormat("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const money = (cents) => "S$" + fmt.format(cents / 100);
+
+  // Work in integer cents to avoid floating-point drift.
+  // Percentage of an amount in cents, rounded half-up to the nearest cent.
+  const pctOf = (cents, pct) => Math.round((cents * pct) / 100);
+
+  // Parse a dollar string to integer cents; returns NaN if invalid.
+  function toCents(str) {
+    const s = str.trim();
+    if (s === "") return 0;
+    if (!/^-?\d*(\.\d*)?$/.test(s)) return NaN;
+    const n = Number(s);
+    if (!Number.isFinite(n)) return NaN;
+    return Math.round(n * 100);
+  }
+
+  function validate() {
+    let ok = true;
+    const rawSub = els.subtotal.value;
+    const subCents = toCents(rawSub);
+    let subErr = "";
+    if (els.subtotal.validity.badInput || Number.isNaN(subCents)) subErr = "Enter a valid amount.";
+    else if (subCents < 0) subErr = "Subtotal cannot be negative.";
+    else if (/\.\d{3,}$/.test(rawSub.trim())) subErr = "Use at most 2 decimal places.";
+    setError(els.subtotal, els.subtotalErr, subErr);
+    if (subErr) ok = false;
+
+    const rawDiners = els.diners.value.trim();
+    const diners = Number(rawDiners);
+    let dinErr = "";
+    if (rawDiners === "" || els.diners.validity.badInput) dinErr = "Enter the number of diners.";
+    else if (!Number.isInteger(diners)) dinErr = "Diners must be a whole number.";
+    else if (diners < 1) dinErr = "There must be at least 1 diner.";
+    setError(els.diners, els.dinersErr, dinErr);
+    if (dinErr) ok = false;
+
+    return { ok, subCents, diners };
+  }
+
+  function setError(input, errEl, msg) {
+    errEl.textContent = msg;
+    input.setAttribute("aria-invalid", msg ? "true" : "false");
+  }
+
+  function calculate(subCents, diners, svcOn, gstOn) {
+    const svc = svcOn ? pctOf(subCents, SERVICE_RATE) : 0;
+    const gst = gstOn ? pctOf(subCents + svc, GST_RATE) : 0;
+    const total = subCents + svc + gst;
+    const perPerson = Math.ceil(total / diners); // round up so the bill is fully covered
+    return { svc, gst, total, perPerson };
+  }
+
+  function render() {
+    els.rowSvc.classList.toggle("off", !els.svc.checked);
+    els.rowGst.classList.toggle("off", !els.gst.checked);
+
+    const { ok, subCents, diners } = validate();
+    els.result.classList.toggle("invalid", !ok);
+
+    if (!ok) {
+      [els.outSubtotal, els.outSvc, els.outGst, els.outTotal, els.outPp].forEach(e => e.textContent = "—");
+      els.ppLabel.textContent = "Amount per person";
+      els.note.textContent = "Fix the highlighted fields to see the breakdown.";
+      return;
+    }
+
+    const r = calculate(subCents, diners, els.svc.checked, els.gst.checked);
+    els.outSubtotal.textContent = money(subCents);
+    els.outSvc.textContent = money(r.svc);
+    els.outGst.textContent = money(r.gst);
+    els.outTotal.textContent = money(r.total);
+    els.outPp.textContent = money(r.perPerson);
+    els.ppLabel.textContent = `Amount per person (${diners} diner${diners === 1 ? "" : "s"})`;
+
+    const collected = r.perPerson * diners;
+    els.note.textContent = collected > r.total
+      ? `Rounded up to the nearest cent: ${money(collected)} collected, ${money(collected - r.total)} extra.`
+      : "";
+  }
+
+  function reset() {
+    els.subtotal.value = "";
+    els.diners.value = DEFAULT_DINERS;
+    els.svc.checked = true;
+    els.gst.checked = true;
+    render();
+    els.subtotal.focus();
+  }
+
+  ["input", "change"].forEach(evt => {
+    els.subtotal.addEventListener(evt, render);
+    els.diners.addEventListener(evt, render);
+  });
+  els.svc.addEventListener("change", render);
+  els.gst.addEventListener("change", render);
+  els.reset.addEventListener("click", reset);
+
+  render();
+})();
+</script>
+</body>
+</html>
